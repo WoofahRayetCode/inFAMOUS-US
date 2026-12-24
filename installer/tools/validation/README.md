@@ -211,3 +211,29 @@ isolated files to verify independent manual slots, autosave preservation, overwr
 load bytes, US/EU slot filtering and populated-slot metadata. It does not use the
 player's save tree. UI/controller checks and real game progression after loading
 a different slot remain separate acceptance checks.
+
+## Checking a pull request merge
+
+`check_merge.py` merges one or more pull requests or branches into `main` in a
+temporary git worktree and runs the fast checks from CI: `cargo fmt --check`,
+`cargo test --locked`, the US patch-sync check and the validation tests. A pull
+request number is fetched from `origin` for the run. `--build` also builds the
+release installer. The worktree starts at the base commit, so commit test
+changes first to include them in the merge check.
+
+On Windows the script loads the Visual Studio x64 developer environment for `cl`
+and stops with an error when `cl`, `clang` or `clang-cl` is missing, because the
+native validation tests would otherwise be skipped. Put `clang` and `clang-cl`
+on PATH or pass their folder with `--clang-bin`. Use a Rust toolchain that has
+`rustfmt` and a linker that works on your machine.
+
+```powershell
+python installer/tools/validation/check_merge.py --clang-bin C:/LLVM/bin 4 5
+```
+
+`test_overlay_settings.py` checks, for every DLSS/FSR SDK build combination,
+that each in-game Settings row fits the menu table, has a live handler when it
+is not a restart setting, and is accepted by the startup `settings.ini` loader.
+`test_controller_input.py` checks that keyboard and mouse focus requires a
+foreground window owned by the game process and rejects other window classes
+(such as native dialogs).

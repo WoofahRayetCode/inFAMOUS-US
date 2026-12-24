@@ -237,5 +237,67 @@ int main(void) {
 ''')
 
 
+    def focus_shim(self, focus):
+        return r'''
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdint.h>
+#include <string.h>
+#include <assert.h>
+static HWND fake_foreground;
+static DWORD fake_process = 100;
+static const char* fake_class = "ps3recomp_d3d12";
+static int fake_class_ok = 1;
+static HWND fake_get_foreground(void) { return fake_foreground; }
+static DWORD fake_get_pid(HWND h, DWORD* pid) { (void)h; if (pid) *pid = fake_process; return 1; }
+static DWORD fake_current_pid(void) { return 100; }
+static int fake_get_class(HWND h, LPSTR out, int n) {
+    (void)h;
+    if (!fake_class_ok || n <= 0) return 0;
+    strncpy(out, fake_class, (size_t)n - 1); out[n - 1] = 0;
+    return (int)strlen(out);
+}
+static int fake_lstrcmp(LPCSTR a, LPCSTR b) { return strcmp(a, b); }
+#define GetForegroundWindow fake_get_foreground
+#define GetWindowThreadProcessId fake_get_pid
+#define GetCurrentProcessId fake_current_pid
+#define GetClassNameA fake_get_class
+#define lstrcmpA fake_lstrcmp
+''' + focus
+
+    def test_keyboard_mouse_focus_requires_own_foreground_window(self):
+        source = (ROOT/'ps3recomp/libs/input/cellPad.c').read_text()
+        focus = function(source, 'static int pad_host_window_focused(void)')
+        self.native(self.focus_shim(focus) + r'''
+int main(void) {
+    fake_foreground = NULL;
+    assert(!pad_host_window_focused());
+    fake_foreground = (HWND)(uintptr_t)0x1234;
+    fake_process = 100; fake_class = "ps3recomp_d3d12"; fake_class_ok = 1;
+    assert(pad_host_window_focused());
+    fake_process = 999;  /* another process owns the foreground window */
+    assert(!pad_host_window_focused());
+    return 0;
+}
+''')
+
+    def test_keyboard_mouse_focus_rejects_other_window_classes(self):
+        source = (ROOT/'ps3recomp/libs/input/cellPad.c').read_text()
+        focus = function(source, 'static int pad_host_window_focused(void)')
+        self.native(self.focus_shim(focus) + r'''
+int main(void) {
+    fake_foreground = (HWND)(uintptr_t)0x1234;
+    fake_process = 100; fake_class = "ps3recomp_d3d12"; fake_class_ok = 1;
+    assert(pad_host_window_focused());
+    /* Native dialogs (#32770) belong to this process but must not capture the mouse. */
+    fake_class = "#32770";
+    assert(!pad_host_window_focused());
+    fake_class = "ps3recomp_d3d12"; fake_class_ok = 0;  /* class lookup failed */
+    assert(!pad_host_window_focused());
+    return 0;
+}
+''')
+
+
 if __name__ == '__main__':
     unittest.main()
