@@ -235,6 +235,5 @@ python installer/tools/validation/check_merge.py --clang-bin C:/LLVM/bin 4 5
 that each in-game Settings row fits the menu table, has a live handler when it
 is not a restart setting, and is accepted by the startup `settings.ini` loader.
 `test_controller_input.py` checks that keyboard and mouse focus requires a
-foreground window owned by the game process; the check that other window classes
-(such as native dialogs) are rejected is skipped until PR #5's window-class
-filter is present.
+foreground window owned by the game process and rejects other window classes
+(such as native dialogs).

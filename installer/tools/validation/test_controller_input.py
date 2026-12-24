@@ -284,8 +284,6 @@ int main(void) {
     def test_keyboard_mouse_focus_rejects_other_window_classes(self):
         source = (ROOT/'ps3recomp/libs/input/cellPad.c').read_text()
         focus = function(source, 'static int pad_host_window_focused(void)')
-        if 'GetClassNameA' not in focus:
-            self.skipTest('window-class filter not present yet (PR #5)')
         self.native(self.focus_shim(focus) + r'''
 int main(void) {
     fake_foreground = (HWND)(uintptr_t)0x1234;
